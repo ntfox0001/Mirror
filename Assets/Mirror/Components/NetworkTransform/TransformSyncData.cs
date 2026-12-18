@@ -18,7 +18,8 @@ namespace Mirror
             this.changedDataByte = _dataChangedByte;
             this.position = _position;
             this.quatRotation = _rotation;
-            this.vecRotation = quatRotation.eulerAngles;
+            // [GoFire] 压缩旋转分支只写 quatRotation；仅非压缩分支需要 euler 角，避免每颗每帧无用的 eulerAngles 转换
+            this.vecRotation = (_dataChangedByte & Changed.CompressRot) == 0 ? quatRotation.eulerAngles : default(Vector3);
             this.scale = _scale;
         }
 
@@ -27,7 +28,8 @@ namespace Mirror
             this.changedDataByte = _dataChangedByte;
             this.position = _snapshot.position;
             this.quatRotation = _snapshot.rotation;
-            this.vecRotation = quatRotation.eulerAngles;
+            // [GoFire] 同上：压缩旋转时 vecRotation 不参与序列化
+            this.vecRotation = (_dataChangedByte & Changed.CompressRot) == 0 ? quatRotation.eulerAngles : default(Vector3);
             this.scale = _snapshot.scale;
         }
 
@@ -91,19 +93,21 @@ namespace Mirror
             }
             else
             {
+                // [GoFire] eulerAngles 每次属性访问都会重新转换，最多取一次
+                Vector3 euler = syncData.quatRotation.eulerAngles;
                 if ((syncData.changedDataByte & Changed.RotX) > 0)
                 {
-                    writer.WriteFloat(syncData.quatRotation.eulerAngles.x);
+                    writer.WriteFloat(euler.x);
                 }                
 
                 if ((syncData.changedDataByte & Changed.RotY) > 0)
                 {
-                    writer.WriteFloat(syncData.quatRotation.eulerAngles.y);
+                    writer.WriteFloat(euler.y);
                 }  
 
                 if ((syncData.changedDataByte & Changed.RotZ) > 0)
                 {
-                    writer.WriteFloat(syncData.quatRotation.eulerAngles.z);
+                    writer.WriteFloat(euler.z);
                 }  
             }
 

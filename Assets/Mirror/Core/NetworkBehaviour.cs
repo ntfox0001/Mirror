@@ -433,6 +433,10 @@ namespace Mirror
             NetworkClient.connection.Send(message, channelId);
         }
 
+        // [GoFire] 允许子类按连接过滤 RPC（默认全部发送）。
+        // 例如 host 本地连接对本机权威对象的状态 RPC 无需回放（接收端本来就会 isServer return）。
+        protected virtual bool ShouldSendRPCToConnection(NetworkConnectionToClient conn) => true;
+
         // pass full function name to avoid ClassA.Func <-> ClassB.Func collisions
         protected void SendRPCInternal(string functionFullName, ushort functionHashCode, NetworkWriter writer, int channelId, bool includeOwner)
         {
@@ -469,21 +473,34 @@ namespace Mirror
             if (netIdentity.observers == null || netIdentity.observers.Count == 0)
                 return;
 
-            // serialize the message only once
+            // [GoFire] 原实现把 message 序列化进 serialized 后未使用，又对每个观察者 conn.Send(message) 各自再 pack 一遍；
+            // 这里参考 NetworkServer.SendToReadyObservers：只序列化一次，复用同一个 segment 发给所有观察者。
             using (NetworkWriterPooled serialized = NetworkWriterPool.Get())
             {
                 serialized.Write(message);
+                ArraySegment<byte> segment = serialized.ToArraySegment();
+
+                // validate packet size immediately
+                int max = NetworkMessages.MaxMessageSize(channelId);
+                if (serialized.Position > max)
+                {
+                    Debug.LogError($"NetworkBehaviour.SendRPCInternal: message of type {nameof(RpcMessage)} with a size of {serialized.Position} bytes is larger than the max allowed message size in one batch: {max}.\nThe message was dropped, please make it smaller.");
+                    return;
+                }
 
                 // send to every observer.
                 // batching buffers this automatically.
+                int count = 0;
                 foreach (NetworkConnectionToClient conn in netIdentity.observers.Values)
                 {
                     bool isOwner = conn == netIdentity.connectionToClient;
-                    if ((!isOwner || includeOwner) && conn.isReady)
+                    if ((!isOwner || includeOwner) && conn.isReady && ShouldSendRPCToConnection(conn))
                     {
-                        conn.Send(message, channelId);
+                        count++;
+                        conn.Send(segment, channelId);
                     }
                 }
+                NetworkDiagnostics.OnSend(message, channelId, segment.Count, count);
             }
         }
 

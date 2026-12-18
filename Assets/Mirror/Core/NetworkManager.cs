@@ -691,6 +691,10 @@ namespace Mirror
             }
         }
 
+        // [GoFire] 是否把单例设为 DontDestroyOnLoad（含移出父节点）。默认与原行为一致（Play 时执行）；
+        // 子类需要保留单例冲突检测但不跨场景保活时，可覆写返回 false。
+        protected virtual bool ShouldDontDestroyOnLoad() => Application.isPlaying;
+
         bool InitializeSingleton()
         {
             if (singleton != null && singleton == this)
@@ -708,7 +712,7 @@ namespace Mirror
                 }
                 //Debug.Log("NetworkManager created singleton (DontDestroyOnLoad)");
                 singleton = this;
-                if (Application.isPlaying)
+                if (ShouldDontDestroyOnLoad())
                 {
                     // Force the object to scene root, in case user made it a child of something
                     // in the scene since DDOL is only allowed for scene root objects

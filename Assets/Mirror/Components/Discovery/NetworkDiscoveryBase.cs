@@ -190,6 +190,11 @@ namespace Mirror.Discovery
                     // socket has been closed
                     break;
                 }
+                catch (NullReferenceException)
+                {
+                    // [GoFire] 退出 Play/场景卸载时 UdpClient 已被置空，直接退出接收循环
+                    break;
+                }
                 catch (Exception) {}
             }
         }
