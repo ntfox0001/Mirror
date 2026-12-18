@@ -477,7 +477,7 @@ namespace Mirror
             // 这里参考 NetworkServer.SendToReadyObservers：只序列化一次，复用同一个 segment 发给所有观察者。
             using (NetworkWriterPooled serialized = NetworkWriterPool.Get())
             {
-                serialized.Write(message);
+                NetworkMessages.Pack(message, serialized);
                 ArraySegment<byte> segment = serialized.ToArraySegment();
 
                 // validate packet size immediately
